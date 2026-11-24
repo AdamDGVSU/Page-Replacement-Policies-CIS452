@@ -154,6 +154,7 @@ CMakeFiles/vmtrace.dir/main.cpp.o: \
  /usr/include/linux/close_range.h \
  /usr/include/x86_64-linux-gnu/sys/ptrace.h \
  /usr/include/x86_64-linux-gnu/bits/ptrace-shared.h \
+ /usr/include/x86_64-linux-gnu/sys/user.h \
  /usr/include/x86_64-linux-gnu/sys/wait.h /usr/include/signal.h \
  /usr/include/x86_64-linux-gnu/bits/signum-generic.h \
  /usr/include/x86_64-linux-gnu/bits/signum-arch.h \
