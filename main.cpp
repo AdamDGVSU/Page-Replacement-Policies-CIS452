@@ -21,17 +21,17 @@ int main(int argc, char* argv[]) {
         ptrace((__ptrace_request) PTRACE_SETOPTIONS, ch_pid, nullptr, PTRACE_O_TRACESYSGOOD);
         perror("After PTRACE_SETOPTIONS");
         // Start tracing at the (first) system call of the child process
-        ptrace((__ptrace_request) PTRACE_SYSCALL, ch_pid, nullptr, nullptr);
-        perror("After PTRACE_SYSCALL");
+        ptrace((__ptrace_request) PTRACE_SINGLESTEP, ch_pid, nullptr, nullptr);
+        perror("After PTRACE_SINGLESTEP");
         while(true) {
             pid_t who = wait(nullptr);
             if (errno)
                 perror("After parent wait in loop");
             if (who == -1 || errno) break;
             // Get information about the current system call
-            ptrace((__ptrace_request) PTRACE_GET_SYSCALL_INFO, ch_pid, sizeof(sc_info), &sc_info);
+            ptrace((__ptrace_request) PTRACE_GETREGS, ch_pid, sizeof(sc_info), &sc_info);
             if (errno)
-                perror("After GET_SYSCALL_INFO");
+                perror("After GET_REGS");
             switch(sc_info.op) {
                 case PTRACE_SYSCALL_INFO_ENTRY:
                     // This point is reached when the child is about to start a system call
