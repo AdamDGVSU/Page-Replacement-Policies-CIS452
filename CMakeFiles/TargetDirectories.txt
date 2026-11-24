@@ -1,0 +1,4 @@
+/home/damvelda/CIS_452/page_replacement_project/CMakeFiles/vmtrace.dir
+/home/damvelda/CIS_452/page_replacement_project/CMakeFiles/short-loop.dir
+/home/damvelda/CIS_452/page_replacement_project/CMakeFiles/edit_cache.dir
+/home/damvelda/CIS_452/page_replacement_project/CMakeFiles/rebuild_cache.dir
