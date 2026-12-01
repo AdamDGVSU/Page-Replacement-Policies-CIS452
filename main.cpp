@@ -21,8 +21,11 @@ int main(int argc, char* argv[]) {
         perror("After first wait in parent");
         ptrace((__ptrace_request) PTRACE_SINGLESTEP, ch_pid, nullptr, nullptr);
         perror("After PTRACE_SINGLESTEP");
+        int status;
         while(true) {
-            pid_t who = wait(nullptr);
+            pid_t who = wait(&status);
+            if (WIFEXITED(status))
+                break;
             if (errno)
                 perror("After parent wait in loop");
             if (who == -1 || errno) break;
