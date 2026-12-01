@@ -19,6 +19,9 @@ int main(int argc, char* argv[]) {
         // Wait for the child to stop before starting to trace its system calls
         wait(nullptr);
         perror("After first wait in parent");
+        // Don't trace the execvp memory stuff
+        ptrace((__ptrace_request) PTRACE_CONT, ch_pid, nullptr, nullptr);
+        wait(nullptr);
         ptrace((__ptrace_request) PTRACE_SINGLESTEP, ch_pid, nullptr, nullptr);
         perror("After PTRACE_SINGLESTEP");
         int status;
@@ -30,7 +33,7 @@ int main(int argc, char* argv[]) {
                 perror("After parent wait in loop");
             if (who == -1 || errno) break;
             ptrace((__ptrace_request) PTRACE_GETREGS, ch_pid, sizeof(user_regs), &user_regs);
-            std::printf("Virtual Memory Address: 0x%llx\n", user_regs.rip);
+            std::printf("Virtual Memory Address: 0x%llx\tPage Number: %llu\n", user_regs.rip, (user_regs.rip >> PAGE_SHIFT));
             if (errno)
                 perror("After GET_REGS");
             ptrace((__ptrace_request) PTRACE_SINGLESTEP, ch_pid, nullptr, nullptr);
