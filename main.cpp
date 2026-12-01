@@ -5,21 +5,69 @@
 #include <sys/wait.h>
 #include <sys/errno.h>
 #include <linux/ptrace.h>
+#include <iterator>
+#include <cstring>
+#include <cstdlib>
 
 int main(int argc, char* argv[]) {
+    //Command line parsing
+    bool no_policy = true;
+    bool verbose = false;
+    bool quiet = false;
+    int command_index = 0;
+    int max_pages = 10;
+    int policy = 0; //fifo=1, lru=2; clock=3; lfu=4
+    for(int i = 1; i < argc; i++){
+        if(*(argv[i]) == '-'){    //I feel so big brain for using this to check if the first char is a -
+            if(std::strcmp(argv[i], "-p") == 0 && i < (argc-1)){
+                char* str = argv[i+1];
+                if(std::strcmp(str, "fifo") == 0){
+                    policy = 1; no_policy = false;
+                }else if(std::strcmp(str, "lru") == 0){
+                    policy = 2; no_policy = false;
+                }else if(std::strcmp(str, "clock") == 0){
+                    policy = 3; no_policy = false;
+                }else if(std::strcmp(str, "lfu") ==0){
+                    policy = 4; no_policy = false;
+                }
+                i++;
+            }else if(std::strcmp(argv[i], "-n") == 0 && i < (argc-1)){
+                max_pages = std::atoi(argv[i+1]);
+                i++;
+            }else if(std::strcmp(argv[i], "-v") == 0){
+                verbose = true;
+            }else if(std::strcmp(argv[i], "-q") == 0){
+                quiet = true;
+            }else{
+                std::printf("Argument Error: Malformed Token\n");
+                return 1;
+            }
+        }else{
+            command_index = i;
+            break;
+        }
+    }
+    if(no_policy){
+        std::printf("Argument Error: Missing or Invalid Policy\n");
+        return 1;
+    }
+    if(command_index == 0){
+        std::printf("Argument Error: No Command\n");
+        return 1;
+    }
+    std::printf("Policy: %d, Pages: %d, Command: %s\n", policy, max_pages, argv[command_index]);
     pid_t ch_pid = fork();
     if (ch_pid == 0) {
         // Tell parent to trace this process
         ptrace(static_cast<__ptrace_request>(PTRACE_TRACEME), getpid(), nullptr, nullptr);
         raise(SIGSTOP); // stop myself so the parent can start tracing
-        char *args[] = {(char *)"./short-loop", NULL};
-        execvp(args[0], args);
+        execvp(argv[command_index], &argv[command_index]);
     } else {
         user_regs_struct user_regs;
         // Wait for the child to stop before starting to trace its system calls
         wait(nullptr);
         perror("After first wait in parent");
-        // Don't trace the execvp memory stuff
+        //Don't trace the execvp memory stuff
         ptrace((__ptrace_request) PTRACE_CONT, ch_pid, nullptr, nullptr);
         wait(nullptr);
         ptrace((__ptrace_request) PTRACE_SINGLESTEP, ch_pid, nullptr, nullptr);
@@ -27,7 +75,7 @@ int main(int argc, char* argv[]) {
         int status;
         while(true) {
             pid_t who = wait(&status);
-            if (WIFEXITED(status))
+            if(WIFEXITED(status))
                 break;
             if (errno)
                 perror("After parent wait in loop");
