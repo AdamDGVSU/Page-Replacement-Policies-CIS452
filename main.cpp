@@ -104,6 +104,7 @@ int main(int argc, char* argv[]) {
         perror("After PTRACE_SINGLESTEP");
         int status;
         int mref = 1;
+        int page_faults;
         FifoPolicy fifo(max_pages);
         while(true) {
             pid_t who = wait(&status);
@@ -114,7 +115,8 @@ int main(int argc, char* argv[]) {
             if (who == -1 || errno) break;
             ptrace((__ptrace_request) PTRACE_GETREGS, ch_pid, sizeof(user_regs), &user_regs);
             if (policy == 1){
-                std::printf("[%d/%d] at %llx\n", mref, fifo.checkPage(user_regs.rip >> PAGE_SHIFT), user_regs.rip);
+                page_faults = fifo.checkPage(user_regs.rip >> PAGE_SHIFT);
+                std::printf("[%d/%d] at %llx\n", mref, page_faults, user_regs.rip);
             }else{
                 std::printf("Virtual Memory Address: 0x%llx\tPage Number: %llu\n", user_regs.rip, (user_regs.rip >> PAGE_SHIFT));
             }
@@ -123,7 +125,7 @@ int main(int argc, char* argv[]) {
             mref++;
             ptrace((__ptrace_request) PTRACE_SINGLESTEP, ch_pid, nullptr, nullptr);
         }
-        std::cout << "From Parent" << std::endl;
+        std::printf("Page Allocation: %d, RefCount: %d, Page Faults: %d (%%%.4f)\n", max_pages, mref, page_faults, ((double)page_faults/(double)mref)*100);
     }
     return 0;
 }
