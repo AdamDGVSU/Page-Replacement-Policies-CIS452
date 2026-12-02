@@ -5,9 +5,39 @@
 #include <sys/wait.h>
 #include <sys/errno.h>
 #include <linux/ptrace.h>
-#include <iterator>
 #include <cstring>
 #include <cstdlib>
+#include <deque>
+#include <vector>
+
+class FifoPolicy {
+    private:
+        std::deque<long> pages;
+        int max, faults;
+    public:
+        FifoPolicy(int queue_size){
+            max = queue_size;
+            faults = 0;
+        }
+
+        //Check if the page is in the queue, if not page fault it
+        int checkPage(long page){
+            for(int i = 0; i < pages.size(); i++){
+                if(pages.at(i) == page)
+                    return faults;
+            }
+            if(pages.size() < max){
+                pages.push_back(page);
+                faults++;
+            }else{
+                pages.pop_front();
+                pages.push_back(page);
+                faults++;
+            }
+            return faults;
+        }
+
+};
 
 int main(int argc, char* argv[]) {
     //Command line parsing
@@ -27,7 +57,7 @@ int main(int argc, char* argv[]) {
                     policy = 2; no_policy = false;
                 }else if(std::strcmp(str, "clock") == 0){
                     policy = 3; no_policy = false;
-                }else if(std::strcmp(str, "lfu") ==0){
+                }else if(std::strcmp(str, "lfu") == 0){
                     policy = 4; no_policy = false;
                 }
                 i++;
@@ -73,6 +103,8 @@ int main(int argc, char* argv[]) {
         ptrace((__ptrace_request) PTRACE_SINGLESTEP, ch_pid, nullptr, nullptr);
         perror("After PTRACE_SINGLESTEP");
         int status;
+        int mref = 1;
+        FifoPolicy fifo(max_pages);
         while(true) {
             pid_t who = wait(&status);
             if(WIFEXITED(status))
@@ -81,9 +113,14 @@ int main(int argc, char* argv[]) {
                 perror("After parent wait in loop");
             if (who == -1 || errno) break;
             ptrace((__ptrace_request) PTRACE_GETREGS, ch_pid, sizeof(user_regs), &user_regs);
-            std::printf("Virtual Memory Address: 0x%llx\tPage Number: %llu\n", user_regs.rip, (user_regs.rip >> PAGE_SHIFT));
+            if (policy == 1){
+                std::printf("[%d/%d] at %llx\n", mref, fifo.checkPage(user_regs.rip >> PAGE_SHIFT), user_regs.rip);
+            }else{
+                std::printf("Virtual Memory Address: 0x%llx\tPage Number: %llu\n", user_regs.rip, (user_regs.rip >> PAGE_SHIFT));
+            }
             if (errno)
                 perror("After GET_REGS");
+            mref++;
             ptrace((__ptrace_request) PTRACE_SINGLESTEP, ch_pid, nullptr, nullptr);
         }
         std::cout << "From Parent" << std::endl;
