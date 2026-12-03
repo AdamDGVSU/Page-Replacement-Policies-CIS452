@@ -21,7 +21,7 @@ class FifoPolicy {
             faults = 0;
         }
 
-        //Check if the page is in the queue, if not page fault it
+        //Check if the page is in the queue; if not, page fault it
         int checkPage(long page){
             for(int i = 0; i < pages.size(); i++){
                 if(pages.at(i) == page)
@@ -50,7 +50,7 @@ class LruPolicy {
             faults = 0;
         }
 
-        //Check if the page is in the queue, if not page fault it, removes lru page
+        //Check if the page is in the vector; if not, page fault it; removes lru page
         int checkPage(long page){
             for(int i = 0; i < pages.size(); i++){
                 if(pages.at(i) == page){
@@ -69,6 +69,83 @@ class LruPolicy {
             }
             return faults;
         }
+};
+
+class ClockPolicy {
+    private:
+        std::vector<std::tuple<int, long>> pages;
+        int max, faults, clock_hand;
+    public:
+        ClockPolicy(int vector_size){
+            max = vector_size;
+            faults = 0;
+            clock_hand = 0;
+        }
+
+        //Check if the page is in the vector; if not, page fault and start clocking n sh*t
+        int checkPage(long page){
+            for(int i = 0; i < pages.size(); i++){
+                if(std::get<1>(pages.at(i)) == page){
+                    std::get<0>(pages.at(i)) = 1;
+                    return faults;
+                }
+            }
+            std::tuple<int, long> record(1, page);
+            if(pages.size() < max){
+                pages.push_back(record);
+                faults++;
+            }else{
+                while(true){
+                    if(std::get<0>(pages.at(clock_hand)) == 0){
+                        pages.at(clock_hand) = record;
+                        clock_hand = (clock_hand + 1) % max;
+                        faults++;
+                        break;
+                    }else{
+                        std::get<0>(pages.at(clock_hand)) = 0;
+                        clock_hand = (clock_hand + 1) % max;
+                    }
+                }
+            }
+            return faults;
+        }
+};
+
+class LfuPolicy {
+    private:
+        std::vector<std::tuple<int, long>> pages;
+        int max, faults;
+    public:
+        LfuPolicy(int vector_size){
+            max = vector_size;
+            faults = 0;
+        }
+
+    //Check if the page is in the vector; if not, page fault it; removes lfu page
+    int checkPage(long page){
+        int min = 0;
+        int index = 0;
+        for(int i = 0; i < pages.size(); i++){
+            if(std::get<1>(pages.at(i)) == page){
+                std::get<0>(pages.at(i)) = std::get<0>(pages.at(i)) + 1;
+                return faults;
+            }
+            if(min == 0 || std::get<0>(pages.at(i)) < min){
+                min = std::get<0>(pages.at(i));
+                index = i;
+            }
+        }
+        std::tuple<int, long> record(1, page);
+        if(pages.size() < max){
+            pages.push_back(record);
+            faults++;
+        }else{
+            pages.erase(pages.begin() + index);
+            pages.push_back(record);
+            faults++;
+        }
+        return faults;
+    }
 };
 
 int main(int argc, char* argv[]) {
@@ -139,6 +216,8 @@ int main(int argc, char* argv[]) {
         int page_faults;
         FifoPolicy fifo(max_pages);
         LruPolicy lru(max_pages);
+        ClockPolicy clock(max_pages);
+        LfuPolicy lfu(max_pages);
         while(true) {
             pid_t who = wait(&status);
             if(WIFEXITED(status))
@@ -152,6 +231,12 @@ int main(int argc, char* argv[]) {
                 std::printf("[%d/%d] at %llx\n", mref, page_faults, user_regs.rip);
             }else if(policy == 2){
                 page_faults = lru.checkPage(user_regs.rip >> PAGE_SHIFT);
+                std::printf("[%d/%d] at %llx\n", mref, page_faults, user_regs.rip);
+            }else if(policy == 3){
+                page_faults = clock.checkPage(user_regs.rip >> PAGE_SHIFT);
+                std::printf("[%d/%d] at %llx\n", mref, page_faults, user_regs.rip);
+            }else if(policy == 4){
+                page_faults = lfu.checkPage(user_regs.rip >> PAGE_SHIFT);
                 std::printf("[%d/%d] at %llx\n", mref, page_faults, user_regs.rip);
             }else{
                 std::printf("Virtual Memory Address: 0x%llx\tPage Number: %llu\n", user_regs.rip, (user_regs.rip >> PAGE_SHIFT));
