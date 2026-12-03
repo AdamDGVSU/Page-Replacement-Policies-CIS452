@@ -194,7 +194,6 @@ int main(int argc, char* argv[]) {
         std::printf("Argument Error: No Command\n");
         return 1;
     }
-    std::printf("Policy: %d, Pages: %d, Command: %s\n", policy, max_pages, argv[command_index]);
     pid_t ch_pid = fork();
     if (ch_pid == 0) {
         // Tell parent to trace this process
@@ -214,6 +213,7 @@ int main(int argc, char* argv[]) {
         int status;
         int mref = 1;
         int page_faults;
+        unsigned long prev_page = 0;
         FifoPolicy fifo(max_pages);
         LruPolicy lru(max_pages);
         ClockPolicy clock(max_pages);
@@ -228,19 +228,34 @@ int main(int argc, char* argv[]) {
             ptrace((__ptrace_request) PTRACE_GETREGS, ch_pid, sizeof(user_regs), &user_regs);
             if (policy == 1){
                 page_faults = fifo.checkPage(user_regs.rip >> PAGE_SHIFT);
-                std::printf("[%d/%d] at %llx\n", mref, page_faults, user_regs.rip);
+                if(prev_page != (user_regs.rip >> PAGE_SHIFT)){
+                    std::printf("[%d/%d] at %llx\tPage %llu\n", mref, page_faults, user_regs.rip, (user_regs.rip >> PAGE_SHIFT));
+                }else if(verbose){
+                    std::printf("[%d/%d] at %llx\n", mref, page_faults, user_regs.rip);
+                }
             }else if(policy == 2){
                 page_faults = lru.checkPage(user_regs.rip >> PAGE_SHIFT);
-                std::printf("[%d/%d] at %llx\n", mref, page_faults, user_regs.rip);
+                if(prev_page != (user_regs.rip >> PAGE_SHIFT)){
+                    std::printf("[%d/%d] at %llx\tPage %llu\n", mref, page_faults, user_regs.rip, (user_regs.rip >> PAGE_SHIFT));
+                }else if(verbose){
+                    std::printf("[%d/%d] at %llx\n", mref, page_faults, user_regs.rip);
+                }
             }else if(policy == 3){
                 page_faults = clock.checkPage(user_regs.rip >> PAGE_SHIFT);
-                std::printf("[%d/%d] at %llx\n", mref, page_faults, user_regs.rip);
+                if(prev_page != (user_regs.rip >> PAGE_SHIFT)){
+                    std::printf("[%d/%d] at %llx\tPage %llu\n", mref, page_faults, user_regs.rip, (user_regs.rip >> PAGE_SHIFT));
+                }else if(verbose){
+                    std::printf("[%d/%d] at %llx\n", mref, page_faults, user_regs.rip);
+                }
             }else if(policy == 4){
                 page_faults = lfu.checkPage(user_regs.rip >> PAGE_SHIFT);
-                std::printf("[%d/%d] at %llx\n", mref, page_faults, user_regs.rip);
-            }else{
-                std::printf("Virtual Memory Address: 0x%llx\tPage Number: %llu\n", user_regs.rip, (user_regs.rip >> PAGE_SHIFT));
+                if(prev_page != (user_regs.rip >> PAGE_SHIFT)){
+                    std::printf("[%d/%d] at %llx\tPage %llu\n", mref, page_faults, user_regs.rip, (user_regs.rip >> PAGE_SHIFT));
+                }else if(verbose){
+                    std::printf("[%d/%d] at %llx\n", mref, page_faults, user_regs.rip);
+                }
             }
+            prev_page = (user_regs.rip >> PAGE_SHIFT);
             if (errno)
                 perror("After GET_REGS");
             mref++;
