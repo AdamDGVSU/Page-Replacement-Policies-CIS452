@@ -9,6 +9,7 @@
 #include <cstdlib>
 #include <deque>
 #include <vector>
+#include <tuple>
 
 class FifoPolicy {
     private:
@@ -37,6 +38,37 @@ class FifoPolicy {
             return faults;
         }
 
+};
+
+class LruPolicy {
+    private:
+        std::vector<long> pages;
+        int max, faults;
+    public:
+        LruPolicy(int vector_size){
+            max = vector_size;
+            faults = 0;
+        }
+
+        //Check if the page is in the queue, if not page fault it, removes lru page
+        int checkPage(long page){
+            for(int i = 0; i < pages.size(); i++){
+                if(pages.at(i) == page){
+                    pages.erase(pages.begin() + i);
+                    pages.push_back(page);
+                    return faults;
+                }
+            }
+            if(pages.size() < max){
+                pages.push_back(page);
+                faults++;
+            }else{
+                pages.erase(pages.begin());
+                pages.push_back(page);
+                faults++;
+            }
+            return faults;
+        }
 };
 
 int main(int argc, char* argv[]) {
@@ -106,6 +138,7 @@ int main(int argc, char* argv[]) {
         int mref = 1;
         int page_faults;
         FifoPolicy fifo(max_pages);
+        LruPolicy lru(max_pages);
         while(true) {
             pid_t who = wait(&status);
             if(WIFEXITED(status))
@@ -116,6 +149,9 @@ int main(int argc, char* argv[]) {
             ptrace((__ptrace_request) PTRACE_GETREGS, ch_pid, sizeof(user_regs), &user_regs);
             if (policy == 1){
                 page_faults = fifo.checkPage(user_regs.rip >> PAGE_SHIFT);
+                std::printf("[%d/%d] at %llx\n", mref, page_faults, user_regs.rip);
+            }else if(policy == 2){
+                page_faults = lru.checkPage(user_regs.rip >> PAGE_SHIFT);
                 std::printf("[%d/%d] at %llx\n", mref, page_faults, user_regs.rip);
             }else{
                 std::printf("Virtual Memory Address: 0x%llx\tPage Number: %llu\n", user_regs.rip, (user_regs.rip >> PAGE_SHIFT));
